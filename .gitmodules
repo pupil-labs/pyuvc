@@ -1,6 +1,6 @@
 [submodule "libuvc-source"]
 	path = libuvc-source
-	url = https://github.com/pupil-labs/libuvc.git
+	url = https://github.com/Reperio-Medtech/libuvc.git
 [submodule "libusb-source"]
 	path = libusb-source
 	url = https://github.com/pupil-labs/libusb.git
