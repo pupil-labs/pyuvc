@@ -1,5 +1,6 @@
 import logging
 import platform
+import threading
 import warnings
 from itertools import chain
 
@@ -492,6 +493,14 @@ def device_list():
 
 include 'controls.pxi'
 
+cdef int _usb_field(str name, value, int maximum, int minimum=0) except -1:
+    if type(value) is not int:
+        raise TypeError(f"{name} must be an integer")
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
+    return value
+
+
 cdef class Capture:
     """
     Video Capture class.
@@ -511,6 +520,7 @@ cdef class Capture:
     cdef uvc.uvc_stream_handle_t *strmh
     cdef float _bandwidth_factor
     cdef object _clock_freq_override
+    cdef object _transfer_lock
 
     cdef object _active_mode
     cdef list _camera_modes
@@ -530,6 +540,7 @@ cdef class Capture:
         self.controls = []
         self._bandwidth_factor = 2.0
         self._clock_freq_override = 0
+        self._transfer_lock = threading.Lock()
 
     def __init__(self, dev_uid, extended_controls=None, subdevice=0):
         #setup for jpeg converter
@@ -813,6 +824,53 @@ cdef class Capture:
 
         return control
 
+    def vendor_control_transfer(self, request_type, request, value, index,
+                                data_or_length, timeout=350):
+        """Send a device-recipient USB vendor request on this open capture.
+
+        For 0x40 (OUT), pass bytes and receive the number written. For 0xC0
+        (IN), pass the requested length and receive bytes. The timeout is in
+        milliseconds (1 to 5000). A failed or short transfer raises OSError.
+        """
+        cdef int kind = _usb_field("request_type", request_type, 0xff)
+        cdef int code = _usb_field("request", request, 0xff)
+        cdef int w_value = _usb_field("value", value, 0xffff)
+        cdef int w_index = _usb_field("index", index, 0xffff)
+        cdef int timeout_ms = _usb_field("timeout", timeout, 5000, 1)
+        cdef int length, result
+        cdef uvc.libusb_device_handle *handle
+        cdef bytearray data
+
+        if kind == 0x40:
+            if type(data_or_length) is not bytes:
+                raise TypeError("OUT data must be bytes")
+            length = _usb_field("length", len(data_or_length), 0xffff)
+        elif kind == 0xc0:
+            length = _usb_field("IN length", data_or_length, 0xffff)
+        else:
+            raise ValueError("request_type must be 0x40 (OUT) or 0xC0 (IN)")
+
+        data = bytearray(data_or_length)
+        cdef unsigned char *buf = data
+        with self._transfer_lock:
+            if self.devh == NULL:
+                raise RuntimeError("Capture is closed")
+            handle = uvc.uvc_get_libusb_handle(self.devh)
+            if handle == NULL:
+                raise RuntimeError("Capture has no USB handle")
+            with nogil:
+                result = uvc.libusb_control_transfer(
+                    handle, kind, code, w_value, w_index, buf, length, timeout_ms
+                )
+        if result == uvc.LIBUSB_ERROR_TIMEOUT:
+            raise TimeoutError("USB vendor control transfer timed out")
+        if result < 0:
+            error = uvc_error_codes.get(result, "Unknown error")
+            raise OSError(f"USB vendor control transfer failed ({result}, {error})")
+        if result != length:
+            raise OSError(f"Expected {length} bytes, transferred {result}")
+        return bytes(data) if kind == 0xc0 else result
+
     cdef _enumerate_formats(self):
         cdef uvc.uvc_format_desc_t *format_desc = <uvc.uvc_format_desc_t *>uvc.uvc_get_format_descs(self.devh)
         cdef uvc.uvc_frame_desc *frame_desc
@@ -857,6 +915,10 @@ cdef class Capture:
 
 
     def close(self):
+        with self._transfer_lock:
+            self._close()
+
+    cdef void _close(self) except *:
         if self._stream_on:
             self._stop()
         if self.devh != NULL:
@@ -868,7 +930,7 @@ cdef class Capture:
             self.tj_context = NULL
 
     def __dealloc__(self):
-        self.close()
+        self._close()
 
 
     @property
