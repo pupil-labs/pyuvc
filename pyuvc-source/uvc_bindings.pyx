@@ -157,6 +157,13 @@ cdef class Frame:
         def __get__(self):
             return self._uvc_frame.height
 
+    @property
+    def pts(self):
+        """Raw 32-bit device timestamp in ticks, or None if absent."""
+        if self._uvc_frame == NULL or not self._uvc_frame.has_pts:
+            return None
+        return self._uvc_frame.pts
+
     property index:
         def __get__(self):
             return self._uvc_frame.sequence

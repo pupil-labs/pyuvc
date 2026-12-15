@@ -11,7 +11,7 @@ message(STATUS "FORCE_LOCAL_LIBUVC_BUILD=${FORCE_LOCAL_LIBUVC_BUILD}")
 
 if(NOT FORCE_LOCAL_LIBUVC_BUILD)
     message(STATUS "Looking for libuvc...")
-    find_package(libuvc)
+    find_package(libuvc 0.2.0 QUIET)
 endif()
 
 if(NOT libuvc_FOUND)

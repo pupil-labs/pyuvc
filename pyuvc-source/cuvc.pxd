@@ -358,7 +358,9 @@ cdef extern from  "libuvc/libuvc.h":
         #/** Estimate of system time when the device started capturing the image */
         timeval capture_time
         uvc_device_handle_t * source
-        int library_owns_data
+        uint8_t library_owns_data
+        uint8_t has_pts
+        uint32_t pts
     ctypedef uvc_frame uvc_frame_t
 
 

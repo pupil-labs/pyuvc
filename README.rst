@@ -52,6 +52,20 @@ Example
 
 See `examples/` for code examples.
 
+Frame timestamps
+****************
+
+``frame.timestamp`` is a host monotonic time estimate in seconds. The bundled
+libuvc uses the negotiated clock rate without compensating for device drift.
+It can interpolate missing or implausible timestamps and returns zero until
+it can establish the initial time.
+
+``frame.pts`` is the read-only, raw UVC presentation timestamp in device
+ticks, or ``None`` if the frame has no complete PTS field. Check
+``frame.pts is not None`` because zero is valid. The counter wraps at
+``2**32`` ticks. Repeated or implausible values are preserved for applications
+that synchronize the device clock themselves.
+
 Device vendor requests
 **********************
 
