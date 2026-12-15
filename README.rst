@@ -52,6 +52,25 @@ Example
 
 See `examples/` for code examples.
 
+Device vendor requests
+**********************
+
+For a composite device, use the open capture's USB connection for vendor requests.
+Use only request codes and parameters documented for your device.
+
+.. code-block:: python
+
+   written = capture.vendor_control_transfer(0x40, write_request, value, index, payload)
+   reply = capture.vendor_control_transfer(0xC0, read_request, value, index, length)
+
+OUT takes ``bytes`` and returns the count written. IN takes a byte count and returns
+``bytes``. Request codes must fit in 8 bits. The value, index and transfer length
+must each fit in 16 bits. All fields are unsigned. Both directions raise
+``OSError`` on failure or a short transfer. The call releases the GIL while
+waiting for USB. Vendor requests and ``close()`` on the same capture wait for each
+other. The ``timeout`` argument applies to the USB transfer and accepts 1 to 5000
+milliseconds, with a default of 350.
+
 Install from source
 ###################
 

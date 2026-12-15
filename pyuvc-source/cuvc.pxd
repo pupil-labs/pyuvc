@@ -21,12 +21,17 @@ IF UNAME_SYSNAME == "Windows":
         cdef struct timespec:
             time_t tv_sec
             long tv_nsec
-    cdef extern from "libusb.h":
-        pass
 ELSE:
-    from posix.time cimport timeval,timespec
-    cdef extern from "libusb.h":
+    from posix.time cimport timespec, timeval
+
+cdef extern from "libusb.h" nogil:
+    ctypedef struct libusb_device_handle:
         pass
+    int libusb_control_transfer(
+        libusb_device_handle *handle, unsigned char request_type, unsigned char request,
+        unsigned short value, unsigned short index, unsigned char *data,
+        unsigned short length, unsigned int timeout
+    )
 
 cdef extern from "Python.h":
     void PyEval_InitThreads()
@@ -402,6 +407,7 @@ cdef extern from  "libuvc/libuvc.h":
     uvc_error_t uvc_open_subdevice(uvc_device_t *dev,uvc_device_handle_t **devh, int should_detach_kernel_driver, int subdevice)
     uvc_error_t uvc_open(uvc_device_t *dev,uvc_device_handle_t **devh, int should_detach_kernel_driver)
     void uvc_close(uvc_device_handle_t *devh)
+    libusb_device_handle *uvc_get_libusb_handle(uvc_device_handle_t *devh)
 
     uvc_device_t *uvc_get_device(uvc_device_handle_t *devh)
     ctypedef void(*uvc_frame_callback_t)( uvc_frame *frame, void *user_ptr) # this is supposed to work wihtout a pointer?
