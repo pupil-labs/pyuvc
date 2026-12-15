@@ -1,5 +1,8 @@
 import gc
+from enum import IntEnum
+from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 import uvc
 
@@ -44,10 +47,21 @@ def test_integer_fields(capture, field, low, high):
         args[field] = bad
         with pytest.raises(ValueError):
             capture.vendor_control_transfer(**args)
-    for bad in (True, 1.5, b"1"):
+    for bad in (True, np.bool_(True), 1.5, b"1"):
         args[field] = bad
         with pytest.raises(TypeError):
             capture.vendor_control_transfer(**args)
+
+
+def test_integer_request_fields(capture):
+    class Request(IntEnum):
+        READ = 1
+
+    length = MagicMock()
+    length.__index__.return_value = 2
+    with pytest.raises(RuntimeError, match="closed"):
+        capture.vendor_control_transfer(0xC0, Request.READ, np.uint16(0), 0, length)
+    length.__index__.assert_called_once_with()
 
 
 @pytest.mark.parametrize("data", [1, "abc", bytearray(b"abc"), None])

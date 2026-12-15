@@ -6,6 +6,7 @@ from itertools import chain
 
 import cython
 
+from cpython.number cimport PyIndex_Check, PyNumber_Index
 from libc.string cimport memset
 
 from typing import NamedTuple, Optional, Tuple
@@ -494,8 +495,9 @@ def device_list():
 include 'controls.pxi'
 
 cdef int _usb_field(str name, value, int maximum, int minimum=0) except -1:
-    if type(value) is not int:
+    if not PyIndex_Check(value) or isinstance(value, (bool, np.bool_)):
         raise TypeError(f"{name} must be an integer")
+    value = PyNumber_Index(value)
     if not minimum <= value <= maximum:
         raise ValueError(f"{name} must be between {minimum} and {maximum}")
     return value
@@ -845,27 +847,26 @@ cdef class Capture:
             if type(data_or_length) is not bytes:
                 raise TypeError("OUT data must be bytes")
             length = _usb_field("length", len(data_or_length), 0xffff)
+            data = bytearray(data_or_length)
         elif kind == 0xc0:
             length = _usb_field("IN length", data_or_length, 0xffff)
+            data = bytearray(length)
         else:
             raise ValueError("request_type must be 0x40 (OUT) or 0xC0 (IN)")
 
-        data = bytearray(data_or_length)
         cdef unsigned char *buf = data
         with self._transfer_lock:
             if self.devh == NULL:
                 raise RuntimeError("Capture is closed")
             handle = uvc.uvc_get_libusb_handle(self.devh)
-            if handle == NULL:
-                raise RuntimeError("Capture has no USB handle")
             with nogil:
                 result = uvc.libusb_control_transfer(
                     handle, kind, code, w_value, w_index, buf, length, timeout_ms
                 )
-        if result == uvc.LIBUSB_ERROR_TIMEOUT:
+        if result == uvc.UVC_ERROR_TIMEOUT:
             raise TimeoutError("USB vendor control transfer timed out")
         if result < 0:
-            error = uvc_error_codes.get(result, "Unknown error")
+            error = uvc_error_codes[result]
             raise OSError(f"USB vendor control transfer failed ({result}, {error})")
         if result != length:
             raise OSError(f"Expected {length} bytes, transferred {result}")

@@ -22,13 +22,11 @@ IF UNAME_SYSNAME == "Windows":
             time_t tv_sec
             long tv_nsec
 ELSE:
-    from posix.time cimport timeval,timespec
+    from posix.time cimport timespec, timeval
 
 cdef extern from "libusb.h" nogil:
     ctypedef struct libusb_device_handle:
         pass
-    enum:
-        LIBUSB_ERROR_TIMEOUT
     int libusb_control_transfer(
         libusb_device_handle *handle, unsigned char request_type, unsigned char request,
         unsigned short value, unsigned short index, unsigned char *data,
