@@ -5,7 +5,7 @@ requires = [
     "wheel",
     "Cython",
     "numpy",
-    "scikit-build",
+    "scikit-build<1",
     "cmake",
     "ninja;platform_system != \"Windows\"",
     "pupil_pthreads_win; platform_system == \"Windows\"",
